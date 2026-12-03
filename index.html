@@ -122,6 +122,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 .tm{border-radius:12px;padding:12px;background:#0a1245;box-shadow:inset 0 4px 0 var(--tc)}
 .tm .n{font:700 18px Oswald,sans-serif;text-transform:uppercase}
 .tm .s{font:700 34px/1.1 Oswald,sans-serif;font-variant-numeric:tabular-nums;margin:2px 0 10px}
+.tm{container-type:inline-size}
+.adj{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@container (max-width:250px){.adj{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.adj .btn{padding:0 4px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tm .row .btn{flex:1;padding:0 8px;font-size:14px}
 .ok{background:#0f5e3a!important}.ok:hover{background:#13774a!important}
 .no{background:#6b1622!important}.no:hover{background:#86202e!important}
@@ -598,7 +602,7 @@ function renderControl(){
     const left=[...S.used].filter(u=>u==="0").length;
     L.innerHTML=`<div class="lbl">On screen · ${({title:"Title screen",board:"Game board",podium:"Podium"})[S.phase]}</div><div class="empty">${left?`${left} clue${left>1?"s":""} left. Tap a value on the board to open it.`:"All clues played. Show the podium when you’re ready."}</div>`;
   }
-  $("teams").innerHTML=TEAMS.map((t,k)=>`<div class="tm" style="--tc:${t.c}"><div class="n">${t.n}</div><div class="s">${S.scores[k].toLocaleString()}</div><div class="row">${[-100,-50,50,100].map(d=>`<button class="btn" data-adj="${k}" data-d="${d}" type="button">${d>0?"+":"−"}${Math.abs(d)}</button>`).join("")}</div></div>`).join("");
+  $("teams").innerHTML=TEAMS.map((t,k)=>`<div class="tm" style="--tc:${t.c}"><div class="n">${t.n}</div><div class="s">${S.scores[k].toLocaleString()}</div><div class="adj">${[-100,-50,50,100].map(d=>`<button class="btn" data-adj="${k}" data-d="${d}" type="button">${d>0?"+":"−"}${Math.abs(d)}</button>`).join("")}</div></div>`).join("");
   $("bUndo").disabled=!hist.length;
 }
 /* ---- reactions panel (built-in + GIPHY) ---- */
