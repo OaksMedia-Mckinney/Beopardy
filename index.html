@@ -631,23 +631,31 @@ async function gfetch(q,limit){
   const k=GKEY();if(!k)throw new Error("nokey");
   const r=await fetch(`https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(k)}&q=${encodeURIComponent(q)}&limit=${limit}&rating=g&lang=en`);
   if(r.status===401||r.status===403)throw new Error("badkey");
+  if(r.status===429)throw new Error("ratelimit");
   if(!r.ok)throw new Error("Giphy error "+r.status);
   const j=await r.json();
   return (j.data||[]).map(g=>{const im=g.images||{};return{id:String(g.id||""),t:String(g.title||""),
     th:(im.fixed_width&&(im.fixed_width.webp||im.fixed_width.url))||"",full:(im.original&&im.original.mp4)||(im.downsized_medium&&im.downsized_medium.url)||""}})
     .filter(g=>/^[A-Za-z0-9]+$/.test(g.id)&&okUrl(g.th)&&okUrl(g.full));
 }
-async function loadEmo(cat){
-  if(gcache[cat]||!EMO[cat]||!GKEY())return;
-  gcache[cat]="loading";drawRx();
-  try{const lists=await Promise.all(EMO[cat].map(q=>gfetch(q,8)));const seen=new Set(),out=[];
-    for(let n=0;n<8;n++)for(const L of lists){const g=L[n];if(g&&!seen.has(g.id)){seen.add(g.id);out.push(g)}}
-    gcache[cat]=out}catch(e){gcache[cat]=null;gerr=e.message}
+const DAY=864e5;
+let pc={};try{pc=JSON.parse(lsGet("gcache2","{}"))||{}}catch(e){pc={}}
+const pcGet=k=>{const e=pc[k];return e&&Date.now()-e.t<DAY&&Array.isArray(e.l)?e.l.filter(g=>g&&okUrl(g.th)&&okUrl(g.full)):null};
+function pcSet(k,l){pc[k]={t:Date.now(),l};const ks=Object.keys(pc).sort((a,b)=>pc[b].t-pc[a].t);ks.slice(40).forEach(x=>delete pc[x]);
+  try{localStorage.setItem("gcache2",JSON.stringify(pc))}catch(e){pc={};try{localStorage.removeItem("gcache2")}catch(_){}}}
+async function cachedFetch(q,limit){const k=q.toLowerCase()+"|"+limit;const c=pcGet(k);if(c)return c;const l=await gfetch(q,limit);pcSet(k,l);return l}
+let emoStep={};
+async function loadEmo(cat,more){
+  if(!EMO[cat]||!GKEY())return;if(!more&&gcache[cat])return;
+  const n=more?(emoStep[cat]||1):0;if(n>=EMO[cat].length)return;
+  const before=Array.isArray(gcache[cat])?gcache[cat]:[];gcache[cat]=before.length?before:"loading";gerr="";drawRx();
+  try{const l=await cachedFetch(EMO[cat][n],24);const seen=new Set(before.map(g=>g.id));gcache[cat]=before.concat(l.filter(g=>!seen.has(g.id)));emoStep[cat]=n+1}
+  catch(e){gcache[cat]=before.length?before:null;gerr=e.message}
   drawRx();
 }
 async function doSearch(q){
   gq=q.trim();if(!gq)return;gbusy=true;gerr="";drawRx();
-  try{gres=await gfetch(gq,30)}catch(e){gres=[];gerr=e.message}
+  try{gres=await cachedFetch(gq,30)}catch(e){gres=[];gerr=e.message}
   gbusy=false;drawRx();
 }
 function fire(r){S.react={...r,dur:rdur,id:Date.now()};S.seq++;send();drawRx()}
@@ -667,7 +675,7 @@ function gifGrid(parent,list){
     w.appendChild(b);w.appendChild(st);G.appendChild(w)});
   return G;
 }
-function keyMsg(){const e=gerr;return e==="badkey"?"Giphy rejected the API key. Check it in Settings below.":e==="nokey"?"":e?"Couldn’t reach Giphy ("+e+").":""}
+function keyMsg(){const e=gerr;return e==="ratelimit"?"Giphy’s hourly limit for this key is used up. Favorites, built-in reactions and GIFs already loaded still work. Try again later.":e==="badkey"?"Giphy rejected the API key. Check it in Settings below.":e==="nokey"?"":e?"Couldn’t reach Giphy ("+e+").":""}
 function drawRx(){
   $("durs").innerHTML=[[3,"3s"],[5,"5s"],[8,"8s"],[0,"Hold"]].map(([v,l])=>`<button type="button" class="chip ${rdur===v?"on":""}" data-dur="${v}">${l}</button>`).join("");
   $("rxCats").innerHTML=RXCATS.map(c=>`<button type="button" class="chip ${rxCat===c?"on":""}" data-cat="${c}">${c}${c==="Favorites"&&favs.length?` (${favs.length})`:""}</button>`).join("");
@@ -690,7 +698,10 @@ function drawRx(){
     const h=document.createElement("div");h.className="tip";h.style.margin="14px 0 8px";h.textContent="From Giphy";B.appendChild(h);
     if(!GKEY()){note(B,"Add your Giphy API key in Settings below to see Giphy GIFs here.");return}
     const c=gcache[rxCat];
-    if(c==="loading")note(B,"Loading GIFs…");else if(c===null)note(B,keyMsg()||"Couldn’t load GIFs.");else if(c)gifGrid(B,c);else loadEmo(rxCat);
+    if(c==="loading")note(B,"Loading GIFs…");else if(c===null)note(B,keyMsg()||"Couldn’t load GIFs.");else if(c){gifGrid(B,c);if(gerr)note(B,keyMsg());
+      if((emoStep[rxCat]||1)<EMO[rxCat].length){const m=document.createElement("button");m.type="button";m.className="btn";m.style.marginTop="10px";m.textContent="Load more GIFs";
+        m.addEventListener("click",()=>loadEmo(rxCat,true));B.appendChild(m)}}
+    else loadEmo(rxCat);
   }
   const pw=document.createElement("p");pw.className="tip";pw.style.margin="10px 0 0";pw.textContent="Powered by GIPHY";B.appendChild(pw);
   const k=$("gkey");if(k&&document.activeElement!==k)k.value=GKEY();
@@ -717,7 +728,7 @@ function initReactions(){
   $("durs").addEventListener("click",e=>{const b=e.target.closest("[data-dur]");if(b){rdur=+b.dataset.dur;drawRx()}});
   $("rxBody").addEventListener("click",e=>{const b=e.target.closest("[data-rx]");if(b)fire({k:"b",v:b.dataset.rx})});
   $("rxClear").addEventListener("click",clearRx);
-  $("gkeyForm").addEventListener("submit",e=>{e.preventDefault();lsSet("giphyKey",$("gkey").value.trim());gcache={};gerr="";$("gkeyOk").textContent=GKEY()?"Saved in this browser.":"Key cleared.";drawRx()});
+  $("gkeyForm").addEventListener("submit",e=>{e.preventDefault();lsSet("giphyKey",$("gkey").value.trim());gcache={};emoStep={};gerr="";$("gkeyOk").textContent=GKEY()?"Saved in this browser.":"Key cleared.";drawRx()});
 }
 /* ---- board editor ---- */
 const BIBLE={title:"Bible\nJeopardy!",sub:"Oaks Youth presents",rows:5,cats:[
