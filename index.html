@@ -60,11 +60,12 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 .sc.bump{animation:bump .7s cubic-bezier(.2,.9,.3,1.4)}
 @keyframes bump{30%{transform:translateY(-1.2cqh) scale(1.03)}}
 /* clue overlay */
-#clue{position:absolute;inset:0;transform-origin:0 0;background:linear-gradient(180deg,#1a40ee,#0a1d88);display:grid;grid-template-rows:auto 1fr auto;padding:4cqh 6cqw;opacity:0;pointer-events:none;transition:opacity .35s;box-shadow:inset 0 0 0 .5cqh #ffffff22}
+#clue{position:absolute;inset:0;transform-origin:0 0;background:linear-gradient(180deg,#1a40ee,#0a1d88);display:grid;grid-template-rows:auto 1fr;padding:4cqh 6cqw;opacity:0;pointer-events:none;transition:opacity .35s;box-shadow:inset 0 0 0 .5cqh #ffffff22}
 #clue.on{opacity:1}
 #clue .meta{font:700 clamp(16px,2.2cqw,42px)/1 Oswald,sans-serif;text-transform:uppercase;color:var(--gold);display:flex;justify-content:space-between;gap:2cqw;text-shadow:.25cqh .25cqh 0 #000}
-#clue .q{align-self:center;font:700 clamp(24px,4.4cqw,88px)/1.22 "Libre Baskerville",Georgia,serif;text-transform:uppercase;text-align:center;text-shadow:.4cqh .4cqh 0 #000;text-wrap:balance}
-#clue .a{justify-self:center;font:700 clamp(22px,3.6cqw,72px)/1.15 Oswald,sans-serif;color:var(--gold);text-transform:uppercase;text-align:center;padding:1.4cqh 3cqw;border-radius:1.4cqh;background:#00000040;opacity:0;transform:translateY(3cqh);transition:opacity .5s,transform .5s cubic-bezier(.2,.9,.3,1.2);text-shadow:.3cqh .3cqh 0 #000}
+.qa{align-self:center;display:grid;justify-items:center;gap:4cqh;min-height:0}
+#clue .q{font:700 clamp(22px,min(4.4cqw,8cqh),88px)/1.22 "Libre Baskerville",Georgia,serif;text-transform:uppercase;text-align:center;text-shadow:.4cqh .4cqh 0 #000;text-wrap:balance}
+#clue .a{font:700 clamp(28px,min(5.6cqw,10cqh),120px)/1.1 Oswald,sans-serif;color:var(--gold);text-transform:uppercase;text-align:center;padding:1.4cqh 3cqw;border-radius:1.4cqh;background:#00000040;opacity:0;transform:translateY(3cqh);transition:opacity .5s,transform .5s cubic-bezier(.2,.9,.3,1.2);text-shadow:.3cqh .3cqh 0 #000}
 #clue .a.on{opacity:1;transform:none}
 /* title screen */
 #title{position:absolute;inset:0;text-align:center;background:radial-gradient(70% 60% at 50% 45%,#1b3cff,#050b2e 75%);transition:opacity .7s,transform .7s}
@@ -149,6 +150,8 @@ kbd{font:600 12px Inter;padding:1px 6px;border-radius:5px;background:#1a2670}
 .rx{position:relative;display:grid;place-items:center;width:100%;height:100%;overflow:hidden}
 .rx .box{position:relative;text-align:center;display:grid;justify-items:center}
 .rx .t{font:700 clamp(56px,12.5cqw,270px)/.92 Oswald,sans-serif;text-transform:uppercase;color:var(--c);text-shadow:1cqh 1cqh 0 #000,0 0 8cqh var(--c);-webkit-text-stroke:.35cqh #000;text-wrap:balance;max-width:90cqw}
+.rx.pen .t{font-size:clamp(80px,min(22cqw,40cqh),420px)}
+.rx.pen .s{font:700 clamp(26px,min(5.5cqw,10cqh),120px)/1 Oswald,sans-serif;text-transform:uppercase;background:var(--tc);color:#0a1247;text-shadow:none;padding:1.4cqh 3cqw;border-radius:99px;box-shadow:0 1.5cqh 4cqh #000a;margin-top:1cqh}
 .rx .s{font:700 clamp(18px,3.2cqw,66px)/1.1 "Libre Baskerville",Georgia,serif;color:#fff;text-shadow:.4cqh .4cqh 0 #000;margin-top:2.4cqh;text-transform:uppercase}
 @keyframes popin{0%{transform:scale(.2) rotate(-8deg);opacity:0}70%{transform:scale(1.08) rotate(2deg);opacity:1}100%{transform:none}}
 @keyframes slam{0%{transform:scale(3);opacity:0}100%{transform:scale(1);opacity:1}}
@@ -234,7 +237,7 @@ select.inp{width:auto}
   <div id="frame">
     <div id="grid"></div>
     <div id="scores"></div>
-    <div id="clue"><div class="meta"><span id="cCat"></span><span id="cVal"></span></div><div class="q" id="cQ"></div><div class="a" id="cA"></div></div>
+    <div id="clue"><div class="meta"><span id="cCat"></span><span id="cVal"></span></div><div class="qa"><div class="q" id="cQ"></div><div class="a" id="cA"></div></div></div>
     <div id="toast"></div>
   </div>
   <div id="title"><div class="fill"><div><small id="tSub">Oaks Youth presents</small><h2 id="tTitle">Christmas<br>Jeopardy!</h2></div></div></div>
@@ -509,6 +512,17 @@ function showReact(r){
   const ro=$("react");void ro.offsetWidth;ro.classList.add("on");
   if(r.dur>0)rTimer=setTimeout(hideReact,r.dur*1000);
 }
+function showPenalty(f){
+  const el=$("rfill"),t=TEAMS[f.t];el.textContent="";clearTimeout(rTimer);
+  const w=document.createElement("div");w.className="rx a-shake fx-flash pen";w.style.setProperty("--c","#ff3b4e");
+  const box=document.createElement("div");box.className="box";
+  const a=document.createElement("div");a.className="t";a.textContent="\u2212"+Math.abs(f.d);
+  const b=document.createElement("div");b.className="s";b.textContent=t.n+" team";b.style.setProperty("--tc",t.c);
+  box.appendChild(a);box.appendChild(b);w.appendChild(box);el.appendChild(w);
+  const ro=$("react");void ro.offsetWidth;ro.classList.add("on");sfx("buzz");
+  const sc=$("sc"+f.t);sc.classList.remove("bump");void sc.offsetWidth;sc.classList.add("bump");
+  rTimer=setTimeout(hideReact,2600);
+}
 function applyBoard(s){
   const prev=bShown;B=s;bShown=s;GM=s.game;if(JSON.stringify(GM)!==builtKey){buildGrid();if(prev&&prev.phase==="clue")closeClue()}AV={vol:s.vol,mute:s.mute};applyVol();
   if(JSON.stringify(s.lay)!==JSON.stringify(LAY)){LAY=s.lay;applyLay()}
@@ -523,7 +537,7 @@ function applyBoard(s){
   }else if(prev&&prev.phase==="clue"){closeClue();const i=prev.cur;if(cells[i]&&s.used[i]==="1"){setTimeout(()=>{cells[i].classList.add("used","lit");setTimeout(()=>cells[i].classList.remove("lit"),900)},250)}}
   if(s.phase==="podium"){if(!prev||prev.phase!=="podium"||prev.scores.join()!==s.scores.join()){showPodium(s);if(prev&&prev.phase!=="podium")setTimeout(()=>sfx("fanfare"),3100)}}
   else{$("podium").classList.remove("on");confettiOn=false}
-  if(s.flash&&s.flash.id!==lastFlash){if(prev&&s.phase!=="podium")toast(s.flash);lastFlash=s.flash.id}
+  if(s.flash&&s.flash.id!==lastFlash){if(prev&&s.phase!=="podium")(s.flash.d<0?showPenalty:toast)(s.flash);lastFlash=s.flash.id}
 }
 function recvBoard(d){
   const s=clean(d);if(!s)return;
