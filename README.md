@@ -13,4 +13,6 @@ A two-screen Jeopardy game for Oaks Youth: a host control panel and a full-scree
 
 Sound is off by default; turn it on with the Sound button and volume slider in the Reactions panel.
 
-Questions live in the `QS` array in `index.html`. Reaction GIFs: Powered by GIPHY.
+Edit questions, points and board size in the control panel's **Edit board** tab. Boards can be saved in the browser or exported/imported as `.json` files.
+
+Use **Screen layout** in the control panel to move the board content inward on wide projector screens. Reaction GIFs: Powered by GIPHY.
