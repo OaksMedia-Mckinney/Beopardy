@@ -16,3 +16,6 @@ Sound is off by default; turn it on with the Sound button and volume slider in t
 Edit questions, points and board size in the control panel's **Edit board** tab. Boards can be saved in the browser or exported/imported as `.json` files.
 
 Use **Screen layout** in the control panel to move the board content inward on wide projector screens. Reaction GIFs: Powered by GIPHY.
+
+## ProPresenter
+In the control panel, copy the link from **Link a screen in ProPresenter**. In ProPresenter's slide editor, add a Web (HTML) object, paste the link, and size it to the slide. The board follows the control panel live (uses PeerJS's free public relay, so both need internet).

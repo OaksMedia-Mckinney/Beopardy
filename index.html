@@ -272,6 +272,12 @@ select.inp{width:auto}
       <div class="chips" id="layPre"></div>
       <div class="lays" id="laySl"></div>
     </div>
+    <div class="card" id="linkBox">
+      <h2>Link a screen in ProPresenter (or another computer)</h2>
+      <p class="tip" style="margin:0 0 10px">Paste this link into a Web object on a ProPresenter slide, or open it on any computer. It follows this control panel live. Link code: <b id="linkCode" style="color:var(--gold)"></b></p>
+      <div class="row"><input id="linkUrl" class="inp" readonly style="flex:1;min-width:220px"><button class="btn gold" id="linkCopy" type="button">Copy link</button><button class="btn" id="linkNew" type="button">New code</button></div>
+      <p class="tip" style="margin:10px 0 0">Status: <span id="linkStat">Off</span></p>
+    </div>
     <div class="card">
       <h2>Settings</h2>
       <form id="gkeyForm" class="row" style="align-items:center"><label for="gkey" style="width:100%;font-size:14px;color:var(--mut)">Giphy API key (free at <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noopener" style="color:var(--gold)">developers.giphy.com</a>). Saved only in this browser.</label><input id="gkey" type="password" autocomplete="off" style="flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0a1245;color:var(--ink);padding:0 12px;font-size:16px"><button class="btn gold" type="submit">Save key</button><span id="gkeyOk" class="tip" style="margin:0"></span></form>
@@ -549,6 +555,7 @@ function initBoard(){
   buildBoard();applyBoard(B);
   if(bc)bc.onmessage=e=>e.data&&e.data.type==="state"&&recvBoard(e.data.s);
   if(bc)bc.postMessage({type:"hello"});
+  if(okRoom(qsRoom))startBoardLink(qsRoom);
   if(window.opener){
     addEventListener("message",e=>{if(e.source===window.opener&&e.data&&e.data.type==="state")recvBoard(e.data.s)});
     try{window.opener.postMessage({type:"hello"},"*")}catch(e){}
@@ -593,6 +600,7 @@ function send(){
   try{localStorage.setItem("oaks-xmas-jeop",JSON.stringify(S))}catch(e){}
   if(bc)try{bc.postMessage({type:"state",s:S})}catch(e){}
   if(pop&&!pop.closed)try{pop.postMessage({type:"state",s:S},"*")}catch(e){}
+  if(typeof pushLinked==="function")pushLinked();
   if(room&&mode()==="control")room.emit("state",S).catch(()=>{});
 }
 function commit(fn){hist.push(JSON.stringify(S));if(hist.length>80)hist.shift();fn();S.seq++;renderControl();send()}
@@ -798,12 +806,60 @@ function initEditor(){
 function showTab(t){$("ctlGame").style.display=t==="game"?"":"none";$("ctlEdit").style.display=t==="edit"?"":"none";
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
   if(t==="edit"&&!dirty){D=JSON.parse(JSON.stringify(S.game));drawEd()}}
+
+/* ---- cross-app link (ProPresenter, other computers) via PeerJS ---- */
+const LIBS=["https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js","https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"];
+function loadPeer(){return new Promise(res=>{if(window.Peer)return res(true);let k=0;const next=()=>{if(k>=LIBS.length)return res(false);const s=document.createElement("script");s.src=LIBS[k++];s.onload=()=>res(!!window.Peer);s.onerror=next;document.head.appendChild(s)};next()})}
+const okRoom=r=>/^[a-z0-9]{4,12}$/.test(r||"");
+const qsRoom=(new URLSearchParams(location.search).get("room")||"").toLowerCase();
+let peer=null,conns=[],linkState="off";
+const ctlId=r=>"beopardy-oaks-"+r+"-ctl";
+function linkUrl(){return location.origin+location.pathname+"?room="+myRoom()+"#board"}
+function myRoom(){let r=lsGet("beopRoom","");if(!okRoom(r)){r=Math.random().toString(36).slice(2,8);lsSet("beopRoom",r)}return r}
+function pushLinked(){conns.forEach(c=>{if(c.open)try{c.send({type:"state",s:S})}catch(e){}})}
+async function startCtlLink(){
+  if(peer){try{peer.destroy()}catch(e){}peer=null;conns=[]}
+  linkState="connecting";drawLink();
+  if(!await loadPeer()){linkState="nolib";drawLink();return}
+  const p=new Peer(ctlId(myRoom()),{debug:0});peer=p;
+  p.on("open",()=>{linkState="ready";drawLink()});
+  p.on("connection",c=>{
+    c.on("open",()=>{conns.push(c);try{c.send({type:"state",s:S})}catch(e){}drawLink();updStatus()});
+    c.on("data",d=>{if(d&&d.type==="hello")try{c.send({type:"state",s:S})}catch(e){}});
+    c.on("close",()=>{conns=conns.filter(x=>x!==c);drawLink();updStatus()});
+  });
+  p.on("disconnected",()=>{if(peer===p&&!p.destroyed)try{p.reconnect()}catch(e){}});
+  p.on("error",e=>{if(peer!==p)return;
+    if(e.type==="unavailable-id"){linkState="inuse";drawLink();try{p.destroy()}catch(_){}peer=null;setTimeout(()=>{if(!peer)startCtlLink()},6000)}
+    else if(["network","server-error","socket-error","socket-closed"].includes(e.type)){linkState="retry";drawLink();setTimeout(()=>{if(peer===p)startCtlLink()},5000)}});
+}
+function drawLink(){
+  const el=$("linkBox");if(!el)return;
+  const n=conns.filter(c=>c.open).length;
+  const st={off:"Off",connecting:"Connecting…",nolib:"Couldn’t load the link service. Check the internet connection.",ready:n?`Ready · ${n} linked screen${n>1?"s":""}`:"Ready · waiting for a linked screen",inuse:"This code is open in another control panel. Close the other one, or pick New code.",retry:"Lost connection, retrying…"}[linkState]||"";
+  $("linkCode").textContent=myRoom();$("linkUrl").value=linkUrl();$("linkStat").textContent=st;
+}
+async function startBoardLink(room){
+  if(!await loadPeer()){$("wait").textContent="Couldn’t load the link service";return}
+  const p=new Peer({debug:0});let cur=null,tm=0;
+  const connect=()=>{clearTimeout(tm);if(p.destroyed)return;if(p.disconnected){try{p.reconnect()}catch(e){}}
+    const c=p.connect(ctlId(room),{reliable:true});cur=c;
+    c.on("open",()=>{try{c.send({type:"hello"})}catch(e){}$("wait").style.display=gotState?"none":"";$("wait").textContent="Linked. Waiting for the control panel…"});
+    c.on("data",d=>{if(d&&d.type==="state")recvBoard(d.s)});
+    c.on("close",()=>{if(cur===c){$("wait").style.display="";$("wait").textContent="Reconnecting to the control panel…";tm=setTimeout(connect,3000)}});
+    c.on("error",()=>{if(cur===c)tm=setTimeout(connect,3000)});};
+  p.on("open",connect);
+  p.on("error",e=>{if(e.type==="peer-unavailable"){$("wait").style.display="";$("wait").textContent="Waiting for the control panel (code "+room+")…";tm=setTimeout(connect,3000)}
+    else if(["network","server-error","socket-error","socket-closed","disconnected"].includes(e.type))tm=setTimeout(connect,5000)});
+  p.on("disconnected",()=>{try{p.reconnect()}catch(e){}});
+}
 function openQ(i){commit(()=>{S.phase="clue";S.cur=i;S.rev=false;setUsed(i)})}
 function toBoard(){commit(()=>{S.phase="board";S.cur=-1;S.rev=false})}
 function updStatus(){
   const n=room?room.peers().filter(p=>p.presence&&p.presence.role==="board").length:0;
-  const p=pop&&!pop.closed;
-  $("dot").classList.toggle("ok",n>0||p);
+  const p=pop&&!pop.closed,lk=typeof conns!=="undefined"?conns.filter(c=>c.open).length:0;
+  $("dot").classList.toggle("ok",n>0||p||lk>0);
+  if(lk&&!n){$("stat").textContent=(p?"Board window open + ":"")+lk+" linked screen"+(lk>1?"s":"");return}
   $("stat").textContent=p&&!n?"Board window open":n?`Board connected${n>1?` (${n} screens)`:""}`:"Board not open yet: click Present board";
 }
 function initControl(){
@@ -831,7 +887,9 @@ function initControl(){
   if(bc)bc.onmessage=e=>{if(e.data&&e.data.type==="hello")send()};
   addEventListener("message",e=>{if(pop&&e.source===pop&&e.data&&e.data.type==="hello")send()});
   $("bPresent").addEventListener("click",present);
-  initEditor();document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+  initEditor();startCtlLink();
+  $("linkCopy").addEventListener("click",()=>{const v=$("linkUrl").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>{$("linkCopy").textContent="Copied";setTimeout(()=>$("linkCopy").textContent="Copy link",1500)}).catch(()=>{$("linkUrl").select()})});
+  $("linkNew").addEventListener("click",()=>{lsSet("beopRoom","");myRoom();startCtlLink()});document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
   initReactions();
   $("pickNo").addEventListener("click",()=>$("pick").classList.remove("on"));
   setInterval(()=>{if(pop&&pop.closed){pop=null;updStatus()}},2000);
