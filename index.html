@@ -210,6 +210,11 @@ select.inp{width:auto}
 .edq>div{display:grid;gap:6px}
 .edq .pts{font:700 18px Oswald,sans-serif;color:var(--gold);text-align:center;padding:8px 4px}
 .edbar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(2vw,14px);background:#081040;border-top:1px solid var(--line);z-index:5}
+.colw{display:grid;gap:18px;align-content:start}
+#linkBox{width:min(620px,94vw)}
+@media(max-width:900px){.wrap{display:flex;flex-direction:column}.colw{display:contents}
+ .o-live{order:1}.o-board{order:2}.o-sc{order:3}.o-rx{order:4}.o-foot{order:5}.o-lay{order:6}.o-set{order:7}
+ .top{position:static}.top h1{font-size:20px}.keys{display:none}}
 .snd{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
 .snd input{flex:1;min-width:140px;accent-color:var(--gold);height:44px}
 #bMute.on{background:var(--gold);color:#1a1300}
@@ -251,45 +256,46 @@ select.inp{width:auto}
 <section id="control" class="view">
   <header class="top">
     <div class="row" style="align-items:center;gap:14px"><h1>Beopardy</h1><div class="row"><button type="button" class="chip on" data-tab="game">Run game</button><button type="button" class="chip" data-tab="edit">Edit board</button></div></div>
-    <div class="row" style="align-items:center"><div class="status"><span class="dot" id="dot"></span><span id="stat">Board not connected</span></div><button class="btn gold" id="bPresent" type="button">Present board…</button></div>
+    <div class="row" style="align-items:center"><div class="status"><span class="dot" id="dot"></span><span id="stat">Board not connected</span></div><button class="btn" id="bLink" type="button">ProPresenter link</button><button class="btn gold" id="bPresent" type="button">Present board…</button></div>
   </header>
   <div id="ctlEdit" class="edwrap" style="display:none"></div>
   <div class="wrap" id="ctlGame">
-    <div style="display:grid;gap:18px;align-content:start">
-    <div class="card">
+    <div class="colw">
+    <div class="card o-board">
       <h2>Board: tap a value to put that clue on screen</h2>
       <div class="cg" id="cg"></div>
     </div>
-    <div class="card">
+    <div class="card o-rx">
       <div class="rxh"><h2>Reactions: tap to throw one on screen</h2><div class="row" id="durs"></div></div>
       <div class="snd"><button type="button" class="btn" id="bMute" aria-pressed="true">Sound off</button><input type="range" id="vol" min="0" max="100" step="5" aria-label="Board volume"><span id="volv" class="tip" style="margin:0;min-width:3em"></span></div>
       <div class="chips" id="rxCats"></div>
       <div id="rxBody"></div>
       <div class="row" style="margin-top:12px"><button class="btn no" id="rxClear" type="button">Clear reaction (C)</button></div>
     </div>
-    <div class="card" id="layCard">
+    <div class="card o-lay" id="layCard">
       <div class="rxh"><h2>Screen layout: where the board sits on the projector</h2><button type="button" class="chip" id="bGuide">Show guide</button></div>
       <div class="chips" id="layPre"></div>
       <div class="lays" id="laySl"></div>
     </div>
-    <div class="card" id="linkBox">
+    <div class="dlg" id="linkDlg" role="dialog" aria-modal="true"><div class="card" id="linkBox">
       <h2>Link a screen in ProPresenter (or another computer)</h2>
       <p class="tip" style="margin:0 0 10px">Paste this link into a Web object on a ProPresenter slide, or open it on any computer. It follows this control panel live. Link code: <b id="linkCode" style="color:var(--gold)"></b></p>
       <div class="row"><input id="linkUrl" class="inp" readonly style="flex:1;min-width:220px"><button class="btn gold" id="linkCopy" type="button">Copy link</button><button class="btn" id="linkNew" type="button">New code</button></div>
       <p class="tip" style="margin:10px 0 0">Status: <span id="linkStat">Off</span></p>
-    </div>
-    <div class="card">
+      <div class="row" style="margin-top:12px"><button class="btn" id="linkClose" type="button">Done</button></div>
+    </div></div>
+    <div class="card o-set">
       <h2>Settings</h2>
       <form id="gkeyForm" class="row" style="align-items:center"><label for="gkey" style="width:100%;font-size:14px;color:var(--mut)">Giphy API key (free at <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noopener" style="color:var(--gold)">developers.giphy.com</a>). Saved only in this browser.</label><input id="gkey" type="password" autocomplete="off" style="flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0a1245;color:var(--ink);padding:0 12px;font-size:16px"><button class="btn gold" type="submit">Save key</button><span id="gkeyOk" class="tip" style="margin:0"></span></form>
     </div>
     </div>
-    <div style="display:grid;gap:18px;align-content:start">
-      <div class="card live" id="live"></div>
-      <div class="card">
+    <div class="colw">
+      <div class="card live o-live" id="live"></div>
+      <div class="card o-sc">
         <h2>Scores</h2>
         <div class="teams" id="teams"></div>
       </div>
-      <div class="card">
+      <div class="card o-foot">
         <div class="foot">
           <div class="row">
             <button class="btn" id="bTitle" type="button">Title screen</button>
@@ -709,7 +715,10 @@ function drawRx(){
     if(c==="loading")note(B,"Loading GIFs…");else if(c===null)note(B,keyMsg()||"Couldn’t load GIFs.");else if(c){gifGrid(B,c);if(gerr)note(B,keyMsg());
       if((emoStep[rxCat]||1)<EMO[rxCat].length){const m=document.createElement("button");m.type="button";m.className="btn";m.style.marginTop="10px";m.textContent="Load more GIFs";
         m.addEventListener("click",()=>loadEmo(rxCat,true));B.appendChild(m)}}
-    else loadEmo(rxCat);
+    else{const ck=pcGet(EMO[rxCat][0].toLowerCase()+"|24");
+      if(ck){gcache[rxCat]=ck;emoStep[rxCat]=1;drawRx();return}
+      const m=document.createElement("button");m.type="button";m.className="btn gold";m.textContent="Search Giphy for \u201c"+rxCat+"\u201d GIFs";
+      m.addEventListener("click",()=>loadEmo(rxCat));B.appendChild(m)}
   }
   const pw=document.createElement("p");pw.className="tip";pw.style.margin="10px 0 0";pw.textContent="Powered by GIPHY";B.appendChild(pw);
   const k=$("gkey");if(k&&document.activeElement!==k)k.value=GKEY();
@@ -889,6 +898,9 @@ function initControl(){
   $("bPresent").addEventListener("click",present);
   initEditor();startCtlLink();
   $("linkCopy").addEventListener("click",()=>{const v=$("linkUrl").value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>{$("linkCopy").textContent="Copied";setTimeout(()=>$("linkCopy").textContent="Copy link",1500)}).catch(()=>{$("linkUrl").select()})});
+  $("bLink").addEventListener("click",()=>{drawLink();$("linkDlg").classList.add("on")});
+  $("linkClose").addEventListener("click",()=>$("linkDlg").classList.remove("on"));
+  $("linkDlg").addEventListener("click",e=>{if(e.target.id==="linkDlg")$("linkDlg").classList.remove("on")});
   $("linkNew").addEventListener("click",()=>{lsSet("beopRoom","");myRoom();startCtlLink()});document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
   initReactions();
   $("pickNo").addEventListener("click",()=>$("pick").classList.remove("on"));
