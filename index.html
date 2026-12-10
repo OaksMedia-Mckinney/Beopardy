@@ -829,6 +829,9 @@ const ctlId=r=>"beopardy-oaks-"+r+"-ctl";
 function linkUrl(){return location.origin+location.pathname+"?room="+myRoom()+"#board"}
 function myRoom(){let r=lsGet("beopRoom","");if(!okRoom(r)){r=Math.random().toString(36).slice(2,8);lsSet("beopRoom",r)}return r}
 function pushLinked(){conns.forEach(c=>{if(c.open)try{c.send({type:"state",s:S})}catch(e){}})}
+setInterval(()=>{conns.forEach(c=>{if(c.open)try{c.send({type:"ping"})}catch(e){}})},5000);
+setInterval(()=>{const n=Date.now(),before=conns.length;conns=conns.filter(c=>{const ok=c.open&&n-(c._seen||0)<15000;if(!ok)try{c.close()}catch(e){}return ok});
+  if(conns.length!==before&&mode()==="control"){drawLink();updStatus()}},5000);
 async function startCtlLink(){
   if(peer){try{peer.destroy()}catch(e){}peer=null;conns=[]}
   linkState="connecting";drawLink();
@@ -836,9 +839,11 @@ async function startCtlLink(){
   const p=new Peer(ctlId(myRoom()),{debug:0});peer=p;
   p.on("open",()=>{linkState="ready";drawLink()});
   p.on("connection",c=>{
-    c.on("open",()=>{conns.push(c);try{c.send({type:"state",s:S})}catch(e){}drawLink();updStatus()});
-    c.on("data",d=>{if(d&&d.type==="hello")try{c.send({type:"state",s:S})}catch(e){}});
+    c.on("open",()=>{conns.filter(x=>x.peer===c.peer).forEach(x=>{try{x.close()}catch(e){}});
+      conns=conns.filter(x=>x.peer!==c.peer);c._seen=Date.now();conns.push(c);try{c.send({type:"state",s:S})}catch(e){}drawLink();updStatus()});
+    c.on("data",d=>{c._seen=Date.now();if(d&&d.type==="hello")try{c.send({type:"state",s:S})}catch(e){}});
     c.on("close",()=>{conns=conns.filter(x=>x!==c);drawLink();updStatus()});
+    c.on("error",()=>{conns=conns.filter(x=>x!==c);drawLink();updStatus()});
   });
   p.on("disconnected",()=>{if(peer===p&&!p.destroyed)try{p.reconnect()}catch(e){}});
   p.on("error",e=>{if(peer!==p)return;
@@ -853,16 +858,21 @@ function drawLink(){
 }
 async function startBoardLink(room){
   if(!await loadPeer()){$("wait").textContent="Couldn’t load the link service";return}
-  const p=new Peer({debug:0});let cur=null,tm=0;
-  const connect=()=>{clearTimeout(tm);if(p.destroyed)return;if(p.disconnected){try{p.reconnect()}catch(e){}}
-    const c=p.connect(ctlId(room),{reliable:true});cur=c;
+  const p=new Peer({debug:0});let cur=null,tm=0,lastData=0;
+  const retry=ms=>{clearTimeout(tm);tm=setTimeout(connect,ms)};
+  setInterval(()=>{if(cur&&cur.open){try{cur.send({type:"ping"})}catch(e){}if(Date.now()-lastData>20000){try{cur.close()}catch(e){}cur=null;retry(1000)}}},5000);
+  const connect=()=>{clearTimeout(tm);if(p.destroyed)return;if(cur&&cur.open)return;if(p.disconnected){try{p.reconnect()}catch(e){}}
+    if(cur){try{cur.close()}catch(e){}}
+    const c=p.connect(ctlId(room),{reliable:true});cur=c;lastData=Date.now();
     c.on("open",()=>{try{c.send({type:"hello"})}catch(e){}$("wait").style.display=gotState?"none":"";$("wait").textContent="Linked. Waiting for the control panel…"});
-    c.on("data",d=>{if(d&&d.type==="state")recvBoard(d.s)});
-    c.on("close",()=>{if(cur===c){$("wait").style.display="";$("wait").textContent="Reconnecting to the control panel…";tm=setTimeout(connect,3000)}});
-    c.on("error",()=>{if(cur===c)tm=setTimeout(connect,3000)});};
+    c.on("data",d=>{lastData=Date.now();if(d&&d.type==="state")recvBoard(d.s)});
+    c.on("close",()=>{if(cur===c){cur=null;$("wait").style.display="";$("wait").textContent="Reconnecting to the control panel…";retry(3000)}});
+    c.on("error",()=>{if(cur===c){cur=null;retry(3000)}});};
   p.on("open",connect);
-  p.on("error",e=>{if(e.type==="peer-unavailable"){$("wait").style.display="";$("wait").textContent="Waiting for the control panel (code "+room+")…";tm=setTimeout(connect,3000)}
-    else if(["network","server-error","socket-error","socket-closed","disconnected"].includes(e.type))tm=setTimeout(connect,5000)});
+  p.on("error",e=>{if(cur&&cur.open)return;cur=null;
+    if(e.type==="peer-unavailable"){$("wait").style.display="";$("wait").textContent="Waiting for the control panel (code "+room+")…";retry(3000)}
+    else if(["network","server-error","socket-error","socket-closed","disconnected"].includes(e.type))retry(5000)});
+  addEventListener("pagehide",()=>{try{p.destroy()}catch(e){}});
   p.on("disconnected",()=>{try{p.reconnect()}catch(e){}});
 }
 function openQ(i){commit(()=>{S.phase="clue";S.cur=i;S.rev=false;setUsed(i)})}
