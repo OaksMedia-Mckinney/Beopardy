@@ -387,7 +387,7 @@ function cleanGame(g){
 let GM=TPL_XMAS;
 const nR=()=>GM.rows,tot=()=>GM.cats.length*GM.rows,val=i=>GM.cats[Math.floor(i/nR())].q[i%nR()].p;
 const blank=()=>({ep:Date.now(),seq:0,phase:"title",cur:-1,rev:false,used:"0".repeat(25),game:JSON.parse(JSON.stringify(TPL_XMAS)),scores:[0,0,0],flash:null,react:null,vol:70,mute:true,lay:{t:0,r:0,b:0,l:0,ar:0,guide:false}});
-const cleanLay=l=>{l=l&&typeof l==="object"?l:{};const n=v=>Math.max(0,Math.min(45,Math.round(Number(v)||0)));
+const cleanLay=l=>{l=l&&typeof l==="object"?l:{};const n=v=>Math.max(0,Math.min(75,Math.round(Number(v)||0)));
   const ar=[16/9,4/3].find(a=>Math.abs(a-Number(l.ar))<0.01)||0;return{t:n(l.t),r:n(l.r),b:n(l.b),l:n(l.l),ar,guide:!!l.guide}};
 const cleanR=r=>{if(!r||typeof r!=="object")return null;const k=r.k==="u"?"u":r.k==="b"?"b":null,v=String(r.v||"");
   if(!k||(k==="b"&&!RX.some(x=>x.id===v))||(k==="u"&&!/^https:\/\/(media\d*|i)\.giphy\.com\/[A-Za-z0-9_.\/?=&%-]+$/.test(v)))return null;
@@ -500,7 +500,9 @@ function fitGif(){const m=document.querySelector("#react .gif");if(!m)return;con
   const k=Math.min(f.clientWidth*0.8/w,f.clientHeight*0.8/hh);m.style.width=Math.round(w*k)+"px";m.style.height=Math.round(hh*k)+"px"}
 let LAY={t:0,r:0,b:0,l:0,ar:0,guide:false};
 function applyLay(){const bd=$("board");if(!bd)return;let{t,r,b,l,ar}=LAY;
+  const fit=(a,z)=>{const s=a+z;return s>90?[a*90/s,z*90/s]:[a,z]};[t,b]=fit(t,b);
   if(ar){const W=bd.clientWidth||innerWidth,H=bd.clientHeight||innerHeight,ch=H*(1-(t+b)/100),cw=Math.min(W,ch*ar);l=r=Math.max(0,(W-cw)/2/W*100)}
+  [l,r]=fit(l,r);
   bd.style.setProperty("--pt",t+"%");bd.style.setProperty("--pb",b+"%");bd.style.setProperty("--pl",l+"%");bd.style.setProperty("--pr",r+"%");
   $("guide").classList.toggle("on",!!LAY.guide);setTimeout(fitGif,550)}
 addEventListener("resize",()=>{if(mode()==="board"){applyLay();fitGif()}});
@@ -726,7 +728,7 @@ function drawRx(){
 const PRE=[["Full screen",{t:0,r:0,b:0,l:0,ar:0}],["Center 16:9",{t:0,b:0,r:0,l:0,ar:16/9}],["Center 4:3",{t:0,b:0,r:0,l:0,ar:4/3}]];
 function drawLay(){const L=S.lay;
   $("layPre").innerHTML=PRE.map(([n,p],k)=>`<button type="button" class="chip ${L.ar===p.ar&&L.t===p.t&&L.b===p.b&&(p.ar||(L.l===0&&L.r===0))?"on":""}" data-pre="${k}">${n}</button>`).join("")+`<button type="button" class="chip ${!PRE.some(([n,p])=>L.ar===p.ar&&L.t===p.t&&L.b===p.b&&(p.ar||(L.l===0&&L.r===0)))?"on":""}" disabled>Custom</button>`;
-  if(!$("laySl").children.length)$("laySl").innerHTML=[["l","Left"],["r","Right"],["t","Top"],["b","Bottom"]].map(([k,n])=>`<label>${n}<input type="range" min="0" max="45" step="1" data-side="${k}"><span data-v="${k}"></span></label>`).join("");
+  if(!$("laySl").children.length)$("laySl").innerHTML=[["l","Left"],["r","Right"],["t","Top"],["b","Bottom"]].map(([k,n])=>`<label>${n}<input type="range" min="0" max="75" step="1" data-side="${k}"><span data-v="${k}"></span></label>`).join("");
   ["l","r","t","b"].forEach(k=>{const i=$("laySl").querySelector(`[data-side="${k}"]`),side=(k==="l"||k==="r")&&L.ar;
     if(document.activeElement!==i)i.value=side?0:L[k];i.style.opacity=side?.4:1;$("laySl").querySelector(`[data-v="${k}"]`).textContent=side?"auto":L[k]+"%"});
   $("bGuide").classList.toggle("on",L.guide);$("bGuide").textContent=L.guide?"Hide guide":"Show guide"}
