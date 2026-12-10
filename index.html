@@ -62,6 +62,12 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 /* clue overlay */
 #clue{position:absolute;inset:0;transform-origin:0 0;background:linear-gradient(180deg,#1a40ee,#0a1d88);display:grid;grid-template-rows:auto 1fr;padding:4cqh 6cqw;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility 0s .35s;box-shadow:inset 0 0 0 .5cqh #ffffff22}
 #clue.on{opacity:1;visibility:visible}
+#nextUp{position:absolute;left:6cqw;right:6cqw;bottom:3.5cqh;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1.4cqw;opacity:0;transform:translateY(4cqh);transition:opacity .4s,transform .45s cubic-bezier(.2,.9,.3,1.3);pointer-events:none}
+#nextUp.on{opacity:1;transform:none}
+#nextUp .lab{font:700 clamp(18px,min(3cqw,5.4cqh),64px)/1 Oswald,sans-serif;text-transform:uppercase;color:#fff;background:#d81b34;padding:1.2cqh 2.2cqw;border-radius:99px;box-shadow:0 1cqh 3cqh #0008;animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:scale(1.05)}}
+#nextUp .tc{font:700 clamp(16px,min(2.6cqw,4.6cqh),56px)/1 Oswald,sans-serif;text-transform:uppercase;padding:1.1cqh 2cqw;border-radius:99px;background:var(--tc);color:#0a1247;box-shadow:0 1cqh 3cqh #0008}
+#nextUp .tc.out{background:#0b1650;color:#6c78b8;text-decoration:line-through;box-shadow:inset 0 0 0 .3cqh #2a3790}
 #clue .meta{font:700 clamp(16px,2.2cqw,42px)/1 Oswald,sans-serif;text-transform:uppercase;color:var(--gold);display:flex;justify-content:space-between;gap:2cqw;text-shadow:.25cqh .25cqh 0 #000}
 .qa{align-self:center;display:grid;justify-items:center;gap:4cqh;min-height:0}
 #clue .q{font:700 clamp(22px,min(4.4cqw,8cqh),88px)/1.22 "Libre Baskerville",Georgia,serif;text-transform:uppercase;text-align:center;text-shadow:.4cqh .4cqh 0 #000;text-wrap:balance}
@@ -125,6 +131,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 .tm .n{font:700 18px Oswald,sans-serif;text-transform:uppercase}
 .tm .s{font:700 34px/1.1 Oswald,sans-serif;font-variant-numeric:tabular-nums;margin:2px 0 10px}
 .tm{container-type:inline-size}
+.tm.tried{opacity:.5}
 .adj{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 @container (max-width:250px){.adj{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .adj .btn{padding:0 4px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -243,7 +250,7 @@ select.inp{width:auto}
   <div id="frame">
     <div id="grid"></div>
     <div id="scores"></div>
-    <div id="clue"><div class="meta"><span id="cCat"></span><span id="cVal"></span></div><div class="qa"><div class="q" id="cQ"></div><div class="a" id="cA"></div></div></div>
+    <div id="clue"><div class="meta"><span id="cCat"></span><span id="cVal"></span></div><div class="qa"><div class="q" id="cQ"></div><div class="a" id="cA"></div></div><div id="nextUp"></div></div>
     <div id="toast"></div>
   </div>
   <div id="title"><div class="fill"><div><small id="tSub">Oaks Youth presents</small><h2 id="tTitle">Christmas<br>Jeopardy!</h2></div></div></div>
@@ -387,7 +394,7 @@ function cleanGame(g){
 }
 let GM=TPL_XMAS;
 const nR=()=>GM.rows,tot=()=>GM.cats.length*GM.rows,val=i=>GM.cats[Math.floor(i/nR())].q[i%nR()].p;
-const blank=()=>({ep:Date.now(),seq:0,phase:"title",cur:-1,rev:false,used:"0".repeat(25),game:JSON.parse(JSON.stringify(TPL_XMAS)),scores:[0,0,0],flash:null,react:null,vol:70,mute:true,lay:{t:0,r:0,b:0,l:0,ar:0,guide:false}});
+const blank=()=>({ep:Date.now(),seq:0,phase:"title",cur:-1,rev:false,used:"0".repeat(25),game:JSON.parse(JSON.stringify(TPL_XMAS)),scores:[0,0,0],flash:null,tried:[],react:null,vol:70,mute:true,lay:{t:0,r:0,b:0,l:0,ar:0,guide:false}});
 const cleanLay=l=>{l=l&&typeof l==="object"?l:{};const n=v=>Math.max(0,Math.min(75,Math.round(Number(v)||0)));
   const ar=[16/9,4/3].find(a=>Math.abs(a-Number(l.ar))<0.01)||0;return{t:n(l.t),r:n(l.r),b:n(l.b),l:n(l.l),ar,guide:!!l.guide}};
 const cleanR=r=>{if(!r||typeof r!=="object")return null;const k=r.k==="u"?"u":r.k==="b"?"b":null,v=String(r.v||"");
@@ -400,7 +407,7 @@ const clean=d=>{
   return{game,ep:Number(d.ep)||0,seq:Number(d.seq)||0,phase:PHASES.includes(d.phase)?d.phase:"board",
     cur:Number.isInteger(d.cur)&&d.cur>=0&&d.cur<T?d.cur:-1,rev:!!d.rev,
     used:typeof d.used==="string"&&d.used.length===T&&/^[01]+$/.test(d.used)?d.used:"0".repeat(T),
-    scores:[0,1,2].map(k=>Math.round(Number((d.scores||[])[k])||0)),flash:f,react:cleanR(d.react),vol:Number.isFinite(Number(d.vol))&&d.vol!==null&&d.vol!==""?Math.max(0,Math.min(100,Math.round(Number(d.vol)))):70,mute:d.mute!==false,lay:cleanLay(d.lay)};
+    scores:[0,1,2].map(k=>Math.round(Number((d.scores||[])[k])||0)),flash:f,react:cleanR(d.react),vol:Number.isFinite(Number(d.vol))&&d.vol!==null&&d.vol!==""?Math.max(0,Math.min(100,Math.round(Number(d.vol)))):70,mute:d.mute!==false,lay:cleanLay(d.lay),tried:Array.isArray(d.tried)?[...new Set(d.tried.filter(x=>[0,1,2].includes(x)))]:[]};
 };
 let bc=null;try{bc=new BroadcastChannel("oaks-xmas-jeopardy")}catch(e){}
 let room=null;
@@ -538,6 +545,16 @@ function showPenalty(f){
   const sc=$("sc"+f.t);sc.classList.remove("bump");void sc.offsetWidth;sc.classList.add("bump");
   rTimer=setTimeout(hideReact,2600);
 }
+function drawNext(s){
+  const el=$("nextUp");if(!el)return;const show=s.phase==="clue"&&!s.rev&&s.tried.length>0;
+  if(!show){el.classList.remove("on");return}
+  const left=[0,1,2].filter(k=>!s.tried.includes(k));const key=s.tried.join();
+  if(el.dataset.k!==key){el.dataset.k=key;el.textContent="";
+    const lab=document.createElement("div");lab.className="lab";lab.textContent=left.length?"Wrong! Next team up":"Nobody got it";el.appendChild(lab);
+    TEAMS.forEach((t,k)=>{const c=document.createElement("div");c.className="tc"+(s.tried.includes(k)?" out":"");c.style.setProperty("--tc",t.c);c.textContent=t.n;el.appendChild(c)});
+    el.classList.remove("on");void el.offsetWidth}
+  el.classList.add("on");
+}
 function applyBoard(s){
   const prev=bShown;B=s;bShown=s;GM=s.game;if(gridKey(GM)!==builtKey){buildGrid();if(prev&&prev.phase==="clue")closeClue()}
   if($("tTitle").textContent!==GM.title)$("tTitle").textContent=GM.title;if($("tSub").textContent!==GM.sub)$("tSub").textContent=GM.sub;AV={vol:s.vol,mute:s.mute};applyVol();
@@ -549,8 +566,8 @@ function applyBoard(s){
   $("title").classList.toggle("off",s.phase!=="title");
   if(s.phase==="clue"&&s.cur>=0){
     if(!prev||prev.phase!=="clue"||prev.cur!==s.cur)openClue(s.cur,!!prev&&prev.phase==="board");
-    $("cA").classList.toggle("on",s.rev);
-  }else if(prev&&prev.phase==="clue"){closeClue();const i=prev.cur;if(cells[i]&&s.used[i]==="1"){setTimeout(()=>{cells[i].classList.add("used","lit");setTimeout(()=>cells[i].classList.remove("lit"),900)},250)}}
+    $("cA").classList.toggle("on",s.rev);drawNext(s);
+  }else if(prev&&prev.phase==="clue"){drawNext(s);closeClue();const i=prev.cur;if(cells[i]&&s.used[i]==="1"){setTimeout(()=>{cells[i].classList.add("used","lit");setTimeout(()=>cells[i].classList.remove("lit"),900)},250)}}
   if(s.phase==="podium"){if(!prev||prev.phase!=="podium"||prev.scores.join()!==s.scores.join()){showPodium(s);if(prev&&prev.phase!=="podium")setTimeout(()=>sfx("fanfare"),3100)}}
   else{$("podium").classList.remove("on");confettiOn=false}
   if(s.flash&&s.flash.id!==lastFlash){if(prev&&s.phase!=="podium")(s.flash.d<0?showPenalty:toast)(s.flash);lastFlash=s.flash.id}
@@ -617,7 +634,7 @@ function commit(fn){hist.push(JSON.stringify(S));if(hist.length>80)hist.shift();
 function setUsed(i){S.used=S.used.slice(0,i)+"1"+S.used.slice(i+1)}
 function award(t,sign){
   if(S.phase!=="clue"||S.cur<0)return;const d=sign*val(S.cur);
-  commit(()=>{S.scores[t]+=d;S.flash={t,d,id:Date.now()};if(sign>0)S.rev=true});
+  commit(()=>{S.scores[t]+=d;S.flash={t,d,id:Date.now()};if(sign>0)S.rev=true;else if(!S.tried.includes(t))S.tried=[...S.tried,t]});
 }
 function renderControl(){
   GM=S.game;const NR=nR(),NC=GM.cats.length;$("cg").style.gridTemplateColumns=`repeat(${NC},minmax(0,1fr))`;
@@ -628,7 +645,7 @@ function renderControl(){
   if(S.phase==="clue"&&S.cur>=0){const c=Math.floor(S.cur/NR),x=GM.cats[c].q[S.cur%NR],q=[x.q,x.a];
     L.innerHTML=`<div class="lbl">On screen · ${esc(GM.cats[c].n)} · ${val(S.cur)}</div><div class="q"></div><div class="ans"></div>
       <div class="row" style="margin-bottom:12px"><button class="btn gold" id="bRev" type="button">${S.rev?"Hide answer":"Reveal answer"}</button><button class="btn" id="bBack" type="button">Back to board</button><button class="btn" id="bPutBack" type="button" title="Closes this clue and makes the card playable again">Oops, put card back</button></div>
-      <div class="teams">${TEAMS.map((t,k)=>`<div class="tm" style="--tc:${t.c}"><div class="n">${t.n}</div><div class="row"><button class="btn ok" data-ok="${k}" type="button">Correct +${val(S.cur)}</button><button class="btn no" data-no="${k}" type="button">Wrong −${val(S.cur)}</button></div></div>`).join("")}</div>`;
+      <div class="teams">${TEAMS.map((t,k)=>`<div class="tm${S.tried.includes(k)?" tried":""}" style="--tc:${t.c}"><div class="n">${t.n}${S.tried.includes(k)?" \u00b7 missed":""}</div><div class="row"><button class="btn ok" data-ok="${k}" type="button">Correct +${val(S.cur)}</button><button class="btn no" data-no="${k}" type="button">Wrong −${val(S.cur)}</button></div></div>`).join("")}</div>`;
     L.querySelector(".q").textContent=q[0];L.querySelector(".ans").textContent="Answer: "+q[1];
   }else{
     const left=[...S.used].filter(u=>u==="0").length;
@@ -876,8 +893,8 @@ async function startBoardLink(room){
   addEventListener("pagehide",()=>{try{p.destroy()}catch(e){}});
   p.on("disconnected",()=>{try{p.reconnect()}catch(e){}});
 }
-function openQ(i){commit(()=>{S.phase="clue";S.cur=i;S.rev=false;setUsed(i)})}
-function toBoard(){commit(()=>{S.phase="board";S.cur=-1;S.rev=false})}
+function openQ(i){commit(()=>{S.phase="clue";S.cur=i;S.rev=false;S.tried=[];setUsed(i)})}
+function toBoard(){commit(()=>{S.phase="board";S.cur=-1;S.rev=false;S.tried=[]})}
 function updStatus(){
   const n=room?room.peers().filter(p=>p.presence&&p.presence.role==="board").length:0;
   const p=pop&&!pop.closed,lk=typeof conns!=="undefined"?conns.filter(c=>c.open).length:0;
@@ -890,7 +907,7 @@ function initControl(){
   $("cg").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(b)openQ(+b.dataset.i)});
   $("live").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.id==="bRev")commit(()=>{S.rev=!S.rev});else if(b.id==="bBack")toBoard();
-    else if(b.id==="bPutBack"){const i=S.cur;commit(()=>{S.used=S.used.slice(0,i)+"0"+S.used.slice(i+1);S.phase="board";S.cur=-1;S.rev=false})}
+    else if(b.id==="bPutBack"){const i=S.cur;commit(()=>{S.used=S.used.slice(0,i)+"0"+S.used.slice(i+1);S.phase="board";S.cur=-1;S.rev=false;S.tried=[]})}
     else if(b.dataset.ok)award(+b.dataset.ok,1);else if(b.dataset.no)award(+b.dataset.no,-1)});
   $("teams").addEventListener("click",e=>{const b=e.target.closest("button[data-adj]");if(!b)return;const k=+b.dataset.adj,d=+b.dataset.d;
     commit(()=>{S.scores[k]+=d;S.flash={t:k,d,id:Date.now()}})});
