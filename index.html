@@ -54,6 +54,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offse
 .sc{border-radius:1.2cqh;background:linear-gradient(180deg,#101c66,#0a1247);box-shadow:inset 0 0 0 2px #ffffff14;display:grid;grid-template-rows:auto 1fr;overflow:hidden;position:relative}
 .sc .nm{font:700 clamp(12px,min(1.9cqw,3.2cqh),38px)/1 Oswald,sans-serif;text-transform:uppercase;padding:1.4cqh 1.4cqw 0;display:flex;align-items:center;gap:.8cqw}
 .sc .nm i{width:1.6cqh;height:1.6cqh;border-radius:50%;background:var(--tc);box-shadow:0 0 1.5cqh var(--tc)}
+.ctrlb{margin-left:auto;font:700 clamp(10px,min(1.2cqw,2.2cqh),26px)/1 Oswald,sans-serif;background:var(--tc);color:#0a1247;padding:.6cqh 1cqw;border-radius:99px;opacity:0;transform:scale(.6);transition:opacity .4s,transform .4s cubic-bezier(.2,.9,.3,1.4)}
+.sc.ctrl .ctrlb{opacity:1;transform:none}
+.sc.ctrl{box-shadow:inset 0 0 0 .35cqh var(--tc),0 0 3cqh color-mix(in srgb,var(--tc) 45%,transparent)}
 .sc .pts{font:700 clamp(18px,min(5cqw,8.5cqh),104px)/1 Oswald,sans-serif;display:grid;place-items:center;min-height:0;overflow:hidden;padding-bottom:.6cqh;color:var(--ink);text-shadow:.3cqh .3cqh 0 #000;font-variant-numeric:tabular-nums}
 .sc .pts.neg{color:#ff8a95}
 .sc::before{content:"";position:absolute;inset:0 0 auto;height:.7cqh;background:var(--tc)}
@@ -415,7 +418,7 @@ function cleanGame(g){
 }
 let GM=TPL_XMAS;
 const nR=()=>GM.rows,tot=()=>GM.cats.length*GM.rows,val=i=>GM.cats[Math.floor(i/nR())].q[i%nR()].p;
-const blank=()=>({ep:Date.now(),seq:0,phase:"title",cur:-1,rev:false,used:"0".repeat(25),game:JSON.parse(JSON.stringify(TPL_XMAS)),scores:[0,0,0],flash:null,tried:[],turn:-1,ann:null,pen:{on:true,n:0},react:null,vol:70,mute:true,lay:{t:0,r:0,b:0,l:0,ar:0,guide:false}});
+const blank=()=>({ep:Date.now(),seq:0,phase:"title",cur:-1,rev:false,used:"0".repeat(25),game:JSON.parse(JSON.stringify(TPL_XMAS)),scores:[0,0,0],flash:null,tried:[],turn:-1,ann:null,pen:{on:true,n:0},auto:false,ctrl:-1,react:null,vol:70,mute:true,lay:{t:0,r:0,b:0,l:0,ar:0,guide:false}});
 const cleanLay=l=>{l=l&&typeof l==="object"?l:{};const n=v=>Math.max(0,Math.min(75,Math.round(Number(v)||0)));
   const ar=[16/9,4/3].find(a=>Math.abs(a-Number(l.ar))<0.01)||0;return{t:n(l.t),r:n(l.r),b:n(l.b),l:n(l.l),ar,guide:!!l.guide}};
 const cleanR=r=>{if(!r||typeof r!=="object")return null;const k=r.k==="u"?"u":r.k==="b"?"b":null,v=String(r.v||"");
@@ -428,7 +431,7 @@ const clean=d=>{
   return{game,ep:Number(d.ep)||0,seq:Number(d.seq)||0,phase:PHASES.includes(d.phase)?d.phase:"board",
     cur:Number.isInteger(d.cur)&&d.cur>=0&&d.cur<T?d.cur:-1,rev:!!d.rev,
     used:typeof d.used==="string"&&d.used.length===T&&/^[01]+$/.test(d.used)?d.used:"0".repeat(T),
-    scores:[0,1,2].map(k=>Math.round(Number((d.scores||[])[k])||0)),flash:f,react:cleanR(d.react),vol:Number.isFinite(Number(d.vol))&&d.vol!==null&&d.vol!==""?Math.max(0,Math.min(100,Math.round(Number(d.vol)))):70,mute:d.mute!==false,lay:cleanLay(d.lay),pen:{on:!(d.pen&&d.pen.on===false),n:Math.max(0,Math.min(100000,Math.round(Number(d.pen&&d.pen.n)||0)))},turn:[0,1,2].includes(d.turn)?d.turn:-1,ann:d.ann&&[0,1,2].includes(d.ann.t)?{t:d.ann.t,id:Number(d.ann.id)||0,r:!!d.ann.r}:null,tried:Array.isArray(d.tried)?[...new Set(d.tried.filter(x=>[0,1,2].includes(x)))]:[]};
+    scores:[0,1,2].map(k=>Math.round(Number((d.scores||[])[k])||0)),flash:f,react:cleanR(d.react),vol:Number.isFinite(Number(d.vol))&&d.vol!==null&&d.vol!==""?Math.max(0,Math.min(100,Math.round(Number(d.vol)))):70,mute:d.mute!==false,lay:cleanLay(d.lay),auto:!!d.auto,ctrl:[0,1,2].includes(d.ctrl)?d.ctrl:-1,pen:{on:!(d.pen&&d.pen.on===false),n:Math.max(0,Math.min(100000,Math.round(Number(d.pen&&d.pen.n)||0)))},turn:[0,1,2].includes(d.turn)?d.turn:-1,ann:d.ann&&[0,1,2].includes(d.ann.t)?{t:d.ann.t,id:Number(d.ann.id)||0,r:!!d.ann.r}:null,tried:Array.isArray(d.tried)?[...new Set(d.tried.filter(x=>[0,1,2].includes(x)))]:[]};
 };
 let bc=null;try{bc=new BroadcastChannel("oaks-xmas-jeopardy")}catch(e){}
 let room=null;
@@ -447,7 +450,7 @@ function buildGrid(){
 }
 function buildBoard(){
   buildGrid();
-  $("scores").innerHTML=TEAMS.map((t,k)=>`<div class="sc" id="sc${k}" style="--tc:${t.c}"><div class="nm"><i></i>${t.n} team</div><div class="pts" id="pt${k}">0</div></div>`).join("");
+  $("scores").innerHTML=TEAMS.map((t,k)=>`<div class="sc" id="sc${k}" style="--tc:${t.c}"><div class="nm"><i></i>${t.n} team<b class="ctrlb">Picks next</b></div><div class="pts" id="pt${k}">0</div></div>`).join("");
 }
 function countTo(k,to){
   const el=$("pt"+k),from=shown[k];shown[k]=to;
@@ -616,6 +619,7 @@ function applyBoard(s){
   else if(!s.react&&prev&&prev.react)hideReact();
   [...s.used].forEach((u,i)=>{const c=cells[i];if(!c)return;const v=u==="1"&&!(s.phase==="clue"&&s.cur===i);if(c.classList.contains("used")!==v)c.classList.toggle("used",v)});
   s.scores.forEach((v,k)=>countTo(k,v));
+  [0,1,2].forEach(k=>{const e=$("sc"+k);if(e){const on=s.auto&&s.ctrl===k;if(e.classList.contains("ctrl")!==on)e.classList.toggle("ctrl",on)}});
   $("title").classList.toggle("off",s.phase!=="title");
   if(s.phase==="clue"&&s.cur>=0){
     if(!prev||prev.phase!=="clue"||prev.cur!==s.cur)openClue(s.cur,!!prev&&prev.phase==="board");
@@ -689,7 +693,7 @@ function setUsed(i){S.used=S.used.slice(0,i)+"1"+S.used.slice(i+1)}
 const penPts=()=>S.pen.on?(S.pen.n>0?S.pen.n:val(S.cur)):0;
 function award(t,sign){
   if(S.phase!=="clue"||S.cur<0)return;const d=sign>0?val(S.cur):-penPts();
-  commit(()=>{S.scores[t]+=d;S.flash={t,d,id:Date.now(),w:sign<0};if(sign>0){S.rev=true;S.turn=-1}else{if(!S.tried.includes(t))S.tried=[...S.tried,t];if(S.turn===t)S.turn=-1}});
+  commit(()=>{S.scores[t]+=d;S.flash={t,d,id:Date.now(),w:sign<0};if(sign>0){S.rev=true;S.turn=-1;S.ctrl=t}else{if(!S.tried.includes(t))S.tried=[...S.tried,t];if(S.turn===t)S.turn=-1}});
 }
 function renderControl(){
   GM=S.game;const NR=nR(),NC=GM.cats.length;$("cg").style.gridTemplateColumns=`repeat(${NC},minmax(0,1fr))`;
@@ -700,13 +704,15 @@ function renderControl(){
   if(S.phase==="clue"&&S.cur>=0){const c=Math.floor(S.cur/NR),x=GM.cats[c].q[S.cur%NR],q=[x.q,x.a];
     L.innerHTML=`<div class="lbl">On screen · ${esc(GM.cats[c].n)} · ${val(S.cur)}</div><div class="q"></div><div class="ans"></div>
       <div class="row" style="margin-bottom:12px"><button class="btn gold" id="bRev" type="button">${S.rev?"Hide answer":"Reveal answer"}</button><button class="btn" id="bBack" type="button">Back to board</button><button class="btn" id="bPutBack" type="button" title="Closes this clue and makes the card playable again">Oops, put card back</button></div>
+      <div class="penrow"><label><input type="checkbox" class="autoOn" ${S.auto?"checked":""}> Winner picks next &amp; goes first</label></div>
       <div class="penrow"><label><input type="checkbox" id="penOn" ${S.pen.on?"checked":""}> Wrong answers lose points</label><label>Points lost <input type="number" id="penN" class="inp" min="0" step="50" placeholder="${val(S.cur)} (clue value)" value="${S.pen.n||""}" ${S.pen.on?"":"disabled"}></label></div>
       <div class="trows">${TEAMS.map((t,k)=>`<div class="trow${S.tried.includes(k)?" tried":""}${S.turn===k?" up":""}" style="--tc:${t.c}"><div class="n">${t.n}<small>${S.tried.includes(k)?"missed":S.turn===k?"answering":""}</small></div><button class="btn${S.turn===k?" gold":""}" data-up="${k}" type="button">${S.turn===k?"Up now":"Up first"}</button><button class="btn ok" data-ok="${k}" type="button">Right +${val(S.cur)}</button><button class="btn no" data-no="${k}" type="button">Wrong${penPts()?" \u2212"+penPts():""}</button></div>`).join("")}
       <button class="btn" data-rnd="1" type="button" style="justify-self:start">Random team goes first</button></div>`;
     L.querySelector(".q").textContent=q[0];L.querySelector(".ans").textContent="Answer: "+q[1];
   }else{
     const left=[...S.used].filter(u=>u==="0").length;
-    L.innerHTML=`<div class="lbl">On screen · ${({title:"Title screen",board:"Game board",podium:"Podium"})[S.phase]}</div><div class="empty">${left?`${left} clue${left>1?"s":""} left. Tap a value on the board to open it.`:"All clues played. Show the podium when you’re ready."}</div>`;
+    const ctl=S.auto?`<div class="penrow" style="margin-top:6px"><label><input type="checkbox" class="autoOn" checked> Winner picks next &amp; goes first</label><span>${S.ctrl>=0?`<b style="color:${TEAMS[S.ctrl].c}">${TEAMS[S.ctrl].n}</b> picks next`:"No winner yet: the first clue goes to whoever you pick"}</span><button class="btn" data-ctl="1" type="button">Change</button></div>`:`<div class="penrow" style="margin-top:6px"><label><input type="checkbox" class="autoOn"> Winner picks next &amp; goes first</label></div>`;
+    L.innerHTML=`<div class="lbl">On screen · ${({title:"Title screen",board:"Game board",podium:"Podium"})[S.phase]}</div><div class="empty">${left?`${left} clue${left>1?"s":""} left. Tap a value on the board to open it.`:"All clues played. Show the podium when you’re ready."}</div>${ctl}`;
   }
   $("teams").innerHTML=TEAMS.map((t,k)=>`<div class="tm" style="--tc:${t.c}"><div class="n">${t.n}</div><div class="s">${S.scores[k].toLocaleString()}</div><div class="adj">${[-100,-50,50,100].map(d=>`<button class="btn" data-adj="${k}" data-d="${d}" type="button">${d>0?"+":"−"}${Math.abs(d)}</button>`).join("")}</div></div>`).join("");
   $("bUndo").disabled=!hist.length;
@@ -950,7 +956,8 @@ async function startBoardLink(room){
   addEventListener("pagehide",()=>{try{p.destroy()}catch(e){}});
   p.on("disconnected",()=>{try{p.reconnect()}catch(e){}});
 }
-function openQ(i){commit(()=>{S.phase="clue";S.cur=i;S.rev=false;S.tried=[];S.turn=-1;setUsed(i)})}
+function openQ(i){commit(()=>{S.phase="clue";S.cur=i;S.rev=false;S.tried=[];S.turn=-1;setUsed(i);
+  if(S.auto&&S.ctrl>=0){S.turn=S.ctrl;S.ann={t:S.ctrl,id:Date.now(),r:false}}})}
 function toBoard(){commit(()=>{S.phase="board";S.cur=-1;S.rev=false;S.tried=[];S.turn=-1})}
 function setTurn(t,rnd){commit(()=>{S.turn=t;S.ann={t,id:Date.now(),r:!!rnd}})}
 function updStatus(){
@@ -967,10 +974,12 @@ function initControl(){
   $("live").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.id==="bRev")commit(()=>{S.rev=!S.rev});else if(b.id==="bBack")toBoard();
     else if(b.id==="bPutBack"){const i=S.cur;commit(()=>{S.used=S.used.slice(0,i)+"0"+S.used.slice(i+1);S.phase="board";S.cur=-1;S.rev=false;S.tried=[];S.turn=-1})}
+    else if(b.dataset.ctl){commit(()=>{S.ctrl=S.ctrl>=2?-1:S.ctrl+1})}
     else if(b.dataset.up)setTurn(+b.dataset.up,false);
     else if(b.dataset.rnd){const left=[0,1,2].filter(k=>!S.tried.includes(k));if(left.length)setTurn(left[Math.floor(Math.random()*left.length)],true)}
     else if(b.dataset.ok)award(+b.dataset.ok,1);else if(b.dataset.no)award(+b.dataset.no,-1)});
   $("live").addEventListener("change",e=>{
+    if(e.target.classList.contains("autoOn")){S.auto=e.target.checked;S.seq++;send();renderControl();return}
     if(e.target.id==="penOn"){S.pen={...S.pen,on:e.target.checked};S.seq++;send();renderControl()}
     if(e.target.id==="penN"){S.pen={...S.pen,n:Math.max(0,Math.round(Number(e.target.value)||0))};S.seq++;send();renderControl()}});
   $("teams").addEventListener("click",e=>{const b=e.target.closest("button[data-adj]");if(!b)return;const k=+b.dataset.adj,d=+b.dataset.d;
@@ -978,10 +987,10 @@ function initControl(){
   $("bTitle").addEventListener("click",()=>commit(()=>{S.phase="title";S.cur=-1}));
   $("bBoard").addEventListener("click",toBoard);
   $("bPod").addEventListener("click",()=>commit(()=>{S.phase="podium";S.cur=-1}));
-  $("bUndo").addEventListener("click",()=>{if(!hist.length)return;const p=clean(JSON.parse(hist.pop()));S={...p,ep:S.ep,seq:S.seq+1,flash:S.flash,vol:S.vol,mute:S.mute,lay:S.lay,pen:S.pen};renderControl();send()});
+  $("bUndo").addEventListener("click",()=>{if(!hist.length)return;const p=clean(JSON.parse(hist.pop()));S={...p,ep:S.ep,seq:S.seq+1,flash:S.flash,vol:S.vol,mute:S.mute,lay:S.lay,pen:S.pen,auto:S.auto};renderControl();send()});
   $("bReset").addEventListener("click",()=>{$("dlg").classList.add("on");$("dNo").focus()});
   $("dNo").addEventListener("click",()=>$("dlg").classList.remove("on"));
-  $("dYes").addEventListener("click",()=>{$("dlg").classList.remove("on");commit(()=>{const ep=S.ep,seq=S.seq,vol=S.vol,mute=S.mute,lay=S.lay,pen=S.pen;S=blank();S.ep=ep;S.seq=seq;S.vol=vol;S.mute=mute;S.lay=lay;S.pen=pen})});
+  $("dYes").addEventListener("click",()=>{$("dlg").classList.remove("on");commit(()=>{const ep=S.ep,seq=S.seq,vol=S.vol,mute=S.mute,lay=S.lay,pen=S.pen,auto=S.auto;S=blank();S.ep=ep;S.seq=seq;S.vol=vol;S.mute=mute;S.lay=lay;S.pen=pen;S.auto=auto})});
   document.addEventListener("keydown",e=>{if(mode()!=="control"||e.target.closest("input,textarea"))return;
     const n=["1","2","3","!","@","#"].indexOf(e.key);
     if(n>=0){e.preventDefault();award(n%3,e.shiftKey||n>2?-1:1)}
