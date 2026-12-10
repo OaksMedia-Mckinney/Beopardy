@@ -408,9 +408,9 @@ const mode=()=>window.__BOARD?"board":["board","control"].includes(location.hash
 
 /* ================= BOARD ================= */
 let B=blank(),bShown=null,cells=[],shown=[0,0,0],lastFlash=0,confettiOn=false,gotState=false;
-let builtKey="";
+let builtKey="";const gridKey=g=>JSON.stringify([g.rows,g.cats]);
 function buildGrid(){
-  const nc=GM.cats.length,nr=GM.rows,g=$("grid");builtKey=JSON.stringify(GM);
+  const nc=GM.cats.length,nr=GM.rows,g=$("grid");builtKey=gridKey(GM);
   g.style.gridTemplateColumns=`repeat(${nc},minmax(0,1fr))`;g.style.gridTemplateRows=`1.25fr repeat(${nr},1fr)`;g.style.setProperty("--nc",nc);g.style.setProperty("--nr",nr);
   g.textContent="";cells=[];
   GM.cats.forEach(c=>{const d=document.createElement("div");d.className="cat";d.textContent=c.n;g.appendChild(d)});
@@ -539,7 +539,8 @@ function showPenalty(f){
   rTimer=setTimeout(hideReact,2600);
 }
 function applyBoard(s){
-  const prev=bShown;B=s;bShown=s;GM=s.game;if(JSON.stringify(GM)!==builtKey){buildGrid();if(prev&&prev.phase==="clue")closeClue()}AV={vol:s.vol,mute:s.mute};applyVol();
+  const prev=bShown;B=s;bShown=s;GM=s.game;if(gridKey(GM)!==builtKey){buildGrid();if(prev&&prev.phase==="clue")closeClue()}
+  if($("tTitle").textContent!==GM.title)$("tTitle").textContent=GM.title;if($("tSub").textContent!==GM.sub)$("tSub").textContent=GM.sub;AV={vol:s.vol,mute:s.mute};applyVol();
   if(JSON.stringify(s.lay)!==JSON.stringify(LAY)){LAY=s.lay;applyLay()}
   if(s.react&&s.react.id!==lastReact){if(prev)showReact(s.react);lastReact=s.react.id}
   else if(!s.react&&prev&&prev.react)hideReact();
@@ -778,7 +779,7 @@ function drawEd(){
    <div class="row"><input id="edName" class="inp" style="flex:1;min-width:200px" placeholder="Board name" value="${esc(D.saveName||"")}"><button class="btn" id="edSave" type="button">Save to my boards</button><button class="btn" id="edExp" type="button">Export file</button><label class="btn" style="display:inline-grid;place-items:center">Import file<input id="edImp" type="file" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>
    <p class="tip" style="margin:10px 0 0">My boards are kept in this browser. Export a file to keep a backup, share it, or move it to another computer, then use Import file to open it again.</p></div>
   <div class="card"><h2>Title screen and size</h2>
-   <div class="edg"><label>Small line<input class="inp" data-f="sub" value="${esc(D.sub)}"></label><label>Big title (Enter for a new line)<textarea class="inp" data-f="title" rows="2">${esc(D.title)}</textarea></label>
+   <div class="edg"><label>Small line (updates live)<input class="inp" data-f="sub" value="${esc(D.sub)}"></label><label>Big title (Enter for a new line, updates live)<textarea class="inp" data-f="title" rows="2">${esc(D.title)}</textarea></label>
    <label>Categories<input class="inp" type="number" min="1" max="8" id="edNC" value="${D.cats.length}"></label><label>Questions per category<input class="inp" type="number" min="1" max="8" id="edNR" value="${D.rows}"></label>
    <label>Points: first row<input class="inp" type="number" step="50" id="edP0" value="${D.cats[0].q[0].p}"></label><label>Points: step per row<input class="inp" type="number" step="50" id="edPs" value="${D.cats[0].q[1]?D.cats[0].q[1].p-D.cats[0].q[0].p:100}"></label></div>
    <div class="row" style="margin-top:10px"><button class="btn" id="edFill" type="button">Apply these points to every category</button></div></div>
@@ -791,7 +792,7 @@ function loadSel(){const v=$("edSel").value;if(v[0]==="t"){D=TPLS[+v.slice(1)][1
 function initEditor(){
   const E=$("ctlEdit");
   E.addEventListener("input",e=>{const t=e.target,f=t.dataset.f;if(!f)return;const c=+t.dataset.c,r=+t.dataset.r;
-    if(f==="title"||f==="sub")D[f]=t.value.slice(0,80);else if(f==="n")D.cats[c].n=t.value.slice(0,60);
+    if(f==="title"||f==="sub"){D[f]=t.value.slice(0,80);S.game[f]=D[f];S.seq++;send();return}else if(f==="n")D.cats[c].n=t.value.slice(0,60);
     else if(f==="p")D.cats[c].q[r].p=Math.round(Number(t.value)||0);else D.cats[c].q[r][f]=t.value.slice(0,f==="q"?400:200);
     if(!dirty){dirty=true;$("edMsg").textContent="Unsaved changes: click Use this board to play it."}});
   E.addEventListener("change",e=>{const id=e.target.id;
